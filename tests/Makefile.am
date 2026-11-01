@@ -2129,7 +2129,8 @@ TESTS_IMPTCP_FMUNFLATTEN = \
 	rscript_unflatten_key_truncated.sh \
 	rscript_unflatten_non_object.sh \
 	rscript_unflatten_object.sh \
-	rscript_unflatten_object_exclamation.sh
+	rscript_unflatten_object_exclamation.sh \
+	rscript_unflatten_shared.sh
 
 TESTS_IMPTCP_FMUNFLATTEN_VALGRIND = \
 	rscript_unflatten_arg1_unsuitable-vg.sh \
@@ -2140,7 +2141,8 @@ TESTS_IMPTCP_FMUNFLATTEN_VALGRIND = \
 	rscript_unflatten_key_truncated-vg.sh \
 	rscript_unflatten_non_object-vg.sh \
 	rscript_unflatten_object-vg.sh \
-	rscript_unflatten_object_exclamation-vg.sh
+	rscript_unflatten_object_exclamation-vg.sh \
+	rscript_unflatten_shared-vg.sh
 
 TESTS_IMPTCP_FFAUP = \
 	rscript_faup_all.sh \
