@@ -53,3 +53,7 @@ exact message bytes against ordinary-space and dedup-off controls.
 - `tests/mmcount-maxcardinality.sh` verifies that `maxCardinality` bounds the
   number of tracked values, keeps counting already tracked values, and warns
   once. Its YAML companion checks action parameter parity.
+- `tests/rscript_unflatten_shared.sh` and its `-vg` wrapper verify that
+  `unflatten()` (fmunflatten) shares the leaf values of its argument: leaves
+  of every type, an argument also read by the selector cache, and results
+  assigned with `set` and `reset`.
