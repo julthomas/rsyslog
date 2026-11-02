@@ -2329,7 +2329,8 @@ TESTS_MMJSONTRANSFORM = \
         mmjsontransform-invalid-input.sh \
         mmjsontransform-parsesuccess.sh \
         mmjsontransform-reportfailures.sh \
-        mmjsontransform-output-global.sh
+        mmjsontransform-output-global.sh \
+        mmjsontransform-input-parent.sh
 
 TESTS_MMJSONTRANSFORM_YAML = \
         yaml-mmjsontransform-reportfailures.sh \
@@ -2340,10 +2341,13 @@ TESTS_MMJSONTRANSFORM_IMTCP = \
         mmjsontransform-basic.sh \
         mmjsontransform-output-tree.sh \
         mmjsontransform-output-parent.sh \
-        mmjsontransform-overwriteonconflict.sh
+        mmjsontransform-overwriteonconflict.sh \
+        mmjsontransform-inplace.sh \
+        mmjsontransform-inplace-shared-tsan.sh
 
 TESTS_MMJSONTRANSFORM_IMTCP_VALGRIND = \
-        mmjsontransform-overwriteonconflict-vg.sh
+        mmjsontransform-overwriteonconflict-vg.sh \
+        mmjsontransform-inplace-vg.sh
 
 TESTS_MMJSONTRANSFORM_LIBYAML = \
         mmjsontransform-policy-basic.sh
