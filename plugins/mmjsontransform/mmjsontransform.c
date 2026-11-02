@@ -1207,6 +1207,16 @@ static rsRetVal jsontransformRewriteArray(struct json_object *src,
     int i;
     DEFiRet;
 
+    /* only objects hold keys: an array without containers is kept as is */
+    for (i = 0; i < json_object_array_length(src); ++i) {
+        struct json_object *const value = json_object_array_get_idx(src, i);
+        if (json_object_is_type(value, json_type_object) || json_object_is_type(value, json_type_array)) break;
+    }
+    if (i == json_object_array_length(src)) {
+        *out = json_object_get(src);
+        FINALIZE;
+    }
+
     dest = json_object_new_array();
     if (dest == NULL) {
         ABORT_FINALIZE(RS_RET_OUT_OF_MEMORY);
