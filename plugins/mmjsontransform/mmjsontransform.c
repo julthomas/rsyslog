@@ -56,6 +56,9 @@ MODULE_CNFNAME("mmjsontransform")
 
 DEF_OMOD_STATIC_DATA;
 
+/* dotted keys up to this length are split without an allocation */
+#define JSONTRANSFORM_KEYBUF_LEN 256
+
 /**
  * @brief Per-action configuration shared across all workers.
  *
@@ -1095,66 +1098,50 @@ static rsRetVal jsontransformInsertDotted(struct json_object *dest,
                                           const char *path,
                                           struct json_object *value,
                                           jsontransformConflict_t *conflict) {
-    const char *segStart = path;
-    const char *ptr = path;
+    char keyBuf[JSONTRANSFORM_KEYBUF_LEN];
+    char *key = keyBuf;
+    const size_t pathLen = strlen(path);
+    char *segment;
+    char *dot;
     struct json_object *current = dest;
-    char *segment = NULL;
-    char *leaf = NULL;
     sbool valueOwned = 1;
     DEFiRet;
 
-    while (*ptr != '\0') {
-        if (*ptr == '.') {
-            if (ptr == segStart) {
-                CHKiRet(jsontransformConflictSet(conflict, "dotted path '%s' contains an empty segment", path));
+    /* the segments are cut in a copy of the path */
+    if (pathLen >= sizeof(keyBuf)) {
+        CHKmalloc(key = malloc(pathLen + 1));
+    }
+    memcpy(key, path, pathLen + 1);
+
+    for (segment = key; (dot = strchr(segment, '.')) != NULL; segment = dot + 1) {
+        if (dot == segment) {
+            CHKiRet(jsontransformConflictSet(conflict, "dotted path '%s' contains an empty segment", path));
+            goto finalize_it;
+        }
+        *dot = '\0';
+        struct json_object *child;
+        if (!json_object_object_get_ex(current, segment, &child)) {
+            CHKmalloc(child = json_object_new_object());
+            json_object_object_add_ex(current, segment, child, JSON_C_OBJECT_ADD_KEY_IS_NEW);
+        } else if (!json_object_is_type(child, json_type_object)) {
+            if (!jsontransformOverwrite(conflict)) {
+                CHKiRet(jsontransformConflictSet(
+                    conflict, "dotted path '%s' collides with existing non-object value at '%s'", path, segment));
                 goto finalize_it;
             }
-            const size_t segLen = (size_t)(ptr - segStart);
-            segment = strndup(segStart, segLen);
-            if (segment == NULL) {
-                ABORT_FINALIZE(RS_RET_OUT_OF_MEMORY);
-            }
-            struct json_object *child;
-            if (json_object_object_get_ex(current, segment, &child) &&
-                (json_object_is_type(child, json_type_object) || !jsontransformOverwrite(conflict))) {
-                if (!json_object_is_type(child, json_type_object)) {
-                    CHKiRet(jsontransformConflictSet(
-                        conflict, "dotted path '%s' collides with existing non-object value at '%s'", path, segment));
-                    goto finalize_it;
-                }
-                free(segment);
-                segment = NULL;
-            } else {
-                /* missing, or a non-object value replaced */
-                child = json_object_new_object();
-                if (child == NULL) {
-                    free(segment);
-                    segment = NULL;
-                    ABORT_FINALIZE(RS_RET_OUT_OF_MEMORY);
-                }
-                json_object_object_add(current, segment, child);
-                free(segment);
-                segment = NULL;
-            }
-            current = child;
-            ++ptr;
-            segStart = ptr;
-            continue;
+            CHKmalloc(child = json_object_new_object());
+            json_object_object_add(current, segment, child);
         }
-        ++ptr;
+        current = child;
     }
 
-    if (*segStart == '\0') {
+    if (*segment == '\0') {
         CHKiRet(jsontransformConflictSet(conflict, "dotted path '%s' ends with an empty segment", path));
         goto finalize_it;
     }
 
-    leaf = strdup(segStart);
-    if (leaf == NULL) {
-        ABORT_FINALIZE(RS_RET_OUT_OF_MEMORY);
-    }
     struct json_object *existing;
-    if (json_object_object_get_ex(current, leaf, &existing)) {
+    if (json_object_object_get_ex(current, segment, &existing)) {
         if (json_object_is_type(existing, json_type_object) && json_object_is_type(value, json_type_object)) {
             CHKiRet(jsontransformMergeObjects(existing, value, conflict, path));
             json_object_put(value);
@@ -1166,16 +1153,15 @@ static rsRetVal jsontransformInsertDotted(struct json_object *dest,
                 jsontransformConflictSet(conflict, "dotted path '%s' collides with existing non-object value", path));
             goto finalize_it;
         }
+        json_object_object_add(current, segment, value);
+    } else {
+        json_object_object_add_ex(current, segment, value, JSON_C_OBJECT_ADD_KEY_IS_NEW);
     }
-    json_object_object_add(current, leaf, value);
     valueOwned = 0;
-    free(leaf);
-    leaf = NULL;
 
 finalize_it:
     if (valueOwned) json_object_put(value);
-    free(segment);
-    free(leaf);
+    if (key != keyBuf) free(key);
     RETiRet;
 }
 
@@ -1196,18 +1182,14 @@ static rsRetVal jsontransformRewriteArray(struct json_object *src,
     }
 
     for (i = 0; i < json_object_array_length(src); ++i) {
-        if (contextPath != NULL) {
-            if (asprintf(&elementContext, "%s[%d]", contextPath, i) == -1) {
-                elementContext = NULL;
-                ABORT_FINALIZE(RS_RET_OUT_OF_MEMORY);
-            }
-        } else {
-            if (asprintf(&elementContext, "[%d]", i) == -1) {
-                elementContext = NULL;
-                ABORT_FINALIZE(RS_RET_OUT_OF_MEMORY);
-            }
+        struct json_object *const value = json_object_array_get_idx(src, i);
+        /* only a container needs a context, for the conflicts below it */
+        if ((json_object_is_type(value, json_type_object) || json_object_is_type(value, json_type_array)) &&
+            asprintf(&elementContext, "%s[%d]", contextPath != NULL ? contextPath : "", i) == -1) {
+            elementContext = NULL;
+            ABORT_FINALIZE(RS_RET_OUT_OF_MEMORY);
         }
-        CHKiRet(jsontransformRewriteValue(json_object_array_get_idx(src, i), &elem, conflict, elementContext));
+        CHKiRet(jsontransformRewriteValue(value, &elem, conflict, elementContext));
         if (conflict != NULL && conflict->occurred) {
             goto conflict;
         }
@@ -1262,13 +1244,13 @@ static rsRetVal jsontransformRewriteObject(struct json_object *src,
         const char *key = json_object_iter_peek_name(&it);
         struct json_object *value = json_object_iter_peek_value(&it);
 
-        if (strchr(key, '.') != NULL) {
-            valueContext = strdup(key);
-            if (valueContext == NULL) {
-                ABORT_FINALIZE(RS_RET_OUT_OF_MEMORY);
+        /* only a container needs a context, for the conflicts below it */
+        if (json_object_is_type(value, json_type_object) || json_object_is_type(value, json_type_array)) {
+            if (strchr(key, '.') != NULL) {
+                CHKmalloc(valueContext = strdup(key));
+            } else {
+                CHKiRet(jsontransformBuildPath(&valueContext, contextPath, key));
             }
-        } else {
-            CHKiRet(jsontransformBuildPath(&valueContext, contextPath, key));
         }
 
         CHKiRet(jsontransformRewriteValue(value, &child, conflict, valueContext));
@@ -1295,17 +1277,15 @@ static rsRetVal jsontransformRewriteObject(struct json_object *src,
                     continue;
                 }
                 if (!jsontransformOverwrite(conflict)) {
+                    CHKiRet(jsontransformBuildPath(&valueContext, contextPath, key));
                     CHKiRet(jsontransformConflictSet(conflict, "object key '%s' collides with an incompatible value",
-                                                     valueContext != NULL ? valueContext : key));
+                                                     valueContext));
                     goto conflict;
                 }
+                json_object_object_add(dest, key, child);
+            } else {
+                json_object_object_add_ex(dest, key, child, JSON_C_OBJECT_ADD_KEY_IS_NEW);
             }
-            char *dupKey = strdup(key);
-            if (dupKey == NULL) {
-                ABORT_FINALIZE(RS_RET_OUT_OF_MEMORY);
-            }
-            json_object_object_add(dest, dupKey, child);
-            free(dupKey);
             child = NULL;
             free(valueContext);
             valueContext = NULL;
@@ -1314,19 +1294,11 @@ static rsRetVal jsontransformRewriteObject(struct json_object *src,
 
     *out = dest;
     dest = NULL;
-    goto finalize_it;
 
 conflict:
-    if (child != NULL) {
-        json_object_put(child);
-        child = NULL;
-    }
-    if (valueContext != NULL) {
-        free(valueContext);
-        valueContext = NULL;
-    }
-
 finalize_it:
+    if (child != NULL) json_object_put(child);
+    free(valueContext);
     if (dest != NULL) json_object_put(dest);
     RETiRet;
 }
@@ -1346,8 +1318,8 @@ static rsRetVal jsontransformMergeObjects(struct json_object *dest,
         struct json_object *value = json_object_iter_peek_value(&it);
         struct json_object *existing;
 
-        CHKiRet(jsontransformBuildPath(&childPath, contextPath, name));
         if (json_object_object_get_ex(dest, name, &existing)) {
+            CHKiRet(jsontransformBuildPath(&childPath, contextPath, name));
             if (json_object_is_type(existing, json_type_object) && json_object_is_type(value, json_type_object)) {
                 CHKiRet(jsontransformMergeObjects(existing, value, conflict, childPath));
                 if (conflict != NULL && conflict->occurred) goto finalize_it;
@@ -1365,13 +1337,10 @@ static rsRetVal jsontransformMergeObjects(struct json_object *dest,
                                                  childPath != NULL ? childPath : name));
                 goto finalize_it;
             }
+            json_object_object_add(dest, name, json_object_get(value));
+        } else {
+            json_object_object_add_ex(dest, name, json_object_get(value), JSON_C_OBJECT_ADD_KEY_IS_NEW);
         }
-        char *dupKey = strdup(name);
-        if (dupKey == NULL) {
-            ABORT_FINALIZE(RS_RET_OUT_OF_MEMORY);
-        }
-        json_object_object_add(dest, dupKey, json_object_get(value));
-        free(dupKey);
         free(childPath);
         childPath = NULL;
     }
