@@ -122,6 +122,10 @@ support expectations change.
   `tests/yaml-mmjsontransform-overwriteonconflict.sh`;
   `tests/mmjsontransform-output-global.sh` also checks that the option
   allows an output in `$/`.
+- mmjsontransform in-place coverage: `tests/mmjsontransform-inplace.sh`, its
+  `-vg` wrapper and `tests/mmjsontransform-inplace-shared-tsan.sh` (see also
+  `runtime/AGENTS.md`); `tests/mmjsontransform-input-parent.sh` checks that
+  an input whose parent is missing is left alone, with or without a copy.
 - When a module requires external services (databases, message queues, etc.),
   document setup steps in the module metadata and reference any helper scripts
   placed under `tests/`.
