@@ -865,6 +865,7 @@ TESTS_DEFAULT = \
 	rscript_set_root_type.sh \
 	rscript_reset_root.sh \
 	rscript_unaffected_reset.sh \
+	rscript_reset_parent.sh \
 	rscript_replace_complex.sh \
 	$(TESTS_RSCRIPT_REPLACE_OVERLAP) \
 	rscript_wrap2.sh \
@@ -1054,6 +1055,7 @@ TESTS_DEFAULT_VALGRIND = \
 	rscript-if-chain-snapshot-vg.sh \
 	rscript_reset_root-vg.sh \
 	rscript_parse_json-vg.sh \
+	rscript_reset_parent-vg.sh \
 	rscript_backticks-vg.sh \
 	rscript_backticks_empty_envvar.sh \
 	rscript_backticks_static_text.sh \
