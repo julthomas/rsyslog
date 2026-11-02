@@ -921,6 +921,7 @@ EXTRA_DIST = \
     source/reference/parameters/mmjsonrewrite-output.rst \
     source/reference/parameters/mmjsontransform-input.rst \
     source/reference/parameters/mmjsontransform-mode.rst \
+    source/reference/parameters/mmjsontransform-overwriteonconflict.rst \
     source/reference/parameters/mmjsontransform-policy.rst \
     source/reference/parameters/mmjsontransform-policywatch.rst \
     source/reference/parameters/mmjsontransform-policywatchdebounce.rst \
