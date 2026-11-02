@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # This file is part of the rsyslog project, released under ASL 2.0
 # A whole $! or $. tree, and a subtree, transformed in place, rewritten
-# without a copy.
+# without a copy, with arrays rebuilt or kept as they are.
 # A tree that is not an object is left as it is and reported.
 . ${srcdir:=.}/diag.sh init
 
@@ -17,7 +17,8 @@ template(name="outglb" type="string" string="%$/%\n")
 
 local4.* {
         if ($msg contains "msgnum:00000000:") then {
-                set $!a.b = 1;
+                set $.ret = parse_json("{ \"a.b\": 1, \"l\": [ 1, [ 2 ], { \"m.n\": 3 } ] }", "\$!");
+                unset $.ret;
                 set $.c.d = 2;
                 action(type="mmjsontransform" input="$!" output="$!" overwriteOnConflict="on")
                 action(type="mmjsontransform" input="$." output="$." overwriteOnConflict="on")
@@ -40,7 +41,7 @@ tcpflood -m2
 shutdown_when_empty
 wait_shutdown
 
-export EXPECTED='{ "a": { "b": 1 } } { "c": { "d": 2 } }
+export EXPECTED='{ "a": { "b": 1 }, "l": [ 1, [ 2 ], { "m": { "n": 3 } } ] } { "c": { "d": 2 } }
 1 { "e": 3, "f": { "g": { "h": 4 } } }'
 cmp_exact
 content_check "input '\$!' does not reference a JSON object" "$RSYSLOG_DYNNAME.started"
