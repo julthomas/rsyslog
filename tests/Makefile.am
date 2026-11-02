@@ -2338,12 +2338,17 @@ TESTS_MMJSONTRANSFORM = \
 
 TESTS_MMJSONTRANSFORM_YAML = \
         yaml-mmjsontransform-reportfailures.sh \
-        yaml-mmjsontransform-output.sh
+        yaml-mmjsontransform-output.sh \
+        yaml-mmjsontransform-overwriteonconflict.sh
 
 TESTS_MMJSONTRANSFORM_IMTCP = \
         mmjsontransform-basic.sh \
         mmjsontransform-output-tree.sh \
-        mmjsontransform-output-parent.sh
+        mmjsontransform-output-parent.sh \
+        mmjsontransform-overwriteonconflict.sh
+
+TESTS_MMJSONTRANSFORM_IMTCP_VALGRIND = \
+        mmjsontransform-overwriteonconflict-vg.sh
 
 TESTS_MMJSONTRANSFORM_LIBYAML = \
         mmjsontransform-policy-basic.sh
@@ -3194,6 +3199,7 @@ EXTRA_DIST += $(TESTS_MMJSONPARSE_PART2)
 EXTRA_DIST += $(TESTS_MMJSONTRANSFORM)
 EXTRA_DIST += $(TESTS_MMJSONTRANSFORM_YAML)
 EXTRA_DIST += $(TESTS_MMJSONTRANSFORM_IMTCP)
+EXTRA_DIST += $(TESTS_MMJSONTRANSFORM_IMTCP_VALGRIND)
 EXTRA_DIST += $(TESTS_MMJSONTRANSFORM_MMJSONPARSE)
 EXTRA_DIST += $(TESTS_MMJSONTRANSFORM_LIBYAML)
 EXTRA_DIST += $(TESTS_MMJSONTRANSFORM_WATCH)
@@ -4797,6 +4803,9 @@ TESTS += $(TESTS_MMJSONTRANSFORM_YAML)
 endif
 if ENABLE_IMTCP_TESTS
 TESTS += $(TESTS_MMJSONTRANSFORM_IMTCP)
+if HAVE_VALGRIND
+TESTS += $(TESTS_MMJSONTRANSFORM_IMTCP_VALGRIND)
+endif
 if HAVE_LIBYAML
 TESTS += $(TESTS_MMJSONTRANSFORM_LIBYAML)
 if ENABLE_INOTIFY

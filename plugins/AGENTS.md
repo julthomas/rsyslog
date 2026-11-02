@@ -117,6 +117,11 @@ support expectations change.
   `tests/mmjsontransform-output-parent.sh` that the missing parents of an
   output are created. `tests/yaml-mmjsontransform-output.sh` checks both,
   and an output in `$.`, through the YAML frontend.
+- mmjsontransform overwriteOnConflict coverage:
+  `tests/mmjsontransform-overwriteonconflict.sh`, its `-vg` wrapper and
+  `tests/yaml-mmjsontransform-overwriteonconflict.sh`;
+  `tests/mmjsontransform-output-global.sh` also checks that the option
+  allows an output in `$/`.
 - When a module requires external services (databases, message queues, etc.),
   document setup steps in the module metadata and reference any helper scripts
   placed under `tests/`.
