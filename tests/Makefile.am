@@ -2451,7 +2451,8 @@ TESTS_MMJSONTRANSFORM_YAML = \
         yaml-mmjsontransform-reportfailures.sh
 
 TESTS_MMJSONTRANSFORM_IMTCP = \
-        mmjsontransform-basic.sh
+        mmjsontransform-basic.sh \
+        mmjsontransform-output-tree.sh
 
 TESTS_MMJSONTRANSFORM_LIBYAML = \
         mmjsontransform-policy-basic.sh
